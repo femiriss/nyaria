@@ -5,7 +5,7 @@
    "manifest_version": 3,
    "browser_specific_settings": {
       "gecko": {
-         "id": "nyaria@femiris",
+         "id": "{5fa40416-b4b3-5ea2-92d7-eb4b5a4c5d74}",
          "strict_min_version": "161.0",
          "data_collection_permissions": {
             "required": ["none"]
