@@ -17,8 +17,13 @@ class Aria2Options {
      * @return {Promise<Object>} Aria2 global options promise
      */
     static async getGlobalOptions(rpcUrl) {
-        const localStorage = await chrome.storage.local.get('ariaNgOptions');
-        const ariaNgOptions = localStorage.ariaNgOptions;
+        // AriaNg keeps its settings in the extension origin's localStorage.
+        let ariaNgOptions;
+        try {
+            ariaNgOptions = JSON.parse(localStorage.getItem('AriaNg.Options'));
+        } catch {
+            return {};
+        }
         let aria2SettingsMap = {};
 
         if (!ariaNgOptions) return {};

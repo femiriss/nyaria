@@ -32,7 +32,7 @@ Nyaria 是一個 Firefox 擴充功能，會把瀏覽器的下載交給 [aria2](h
 ## 致謝
 
 - [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer)，作者 Alex Hua，是 Nyaria 的基礎。Copyright (c) 2023, Alex Hua，依 [BSD 3-Clause 授權](LICENSE)使用。
-- [AriaNg](https://github.com/mayswind/AriaNg)，作者 mayswind，內建的網頁介面，依 [MIT 授權](ui/ariang/LICENSE)使用。
+- [AriaNg](https://github.com/mayswind/AriaNg) 1.3.15，作者 mayswind，未經修改直接內建為網頁介面，依 [MIT 授權](ui/ariang/LICENSE)使用。
 - [Font Awesome Free](https://fontawesome.com/)，用於設定頁。Copyright 2023 Fonticons, Inc.，依 [SIL OFL 1.1、CC BY 4.0 與 MIT](https://fontawesome.com/license/free) 授權使用。
 
 ## 授權

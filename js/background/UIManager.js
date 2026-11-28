@@ -3,7 +3,6 @@
  */
 import { ConfigService } from "../services/ConfigService.js";
 import Logger from "../logger.js";
-import Utils from "../utils.js";
 
 const NID_TASK_STOPPED = "NID_TASK_STOPPED";
 const POPUP_UI_INDEX = "ui/ariang/popup.html";
@@ -137,7 +136,7 @@ export class UIManager {
 
         // Launch for new task
         if (info?.hasOwnProperty("filename") && info.url) {
-            return await this.#buildNewTaskUrl(baseUrl + "#!", info);
+            return this.#buildNewTaskUrl(baseUrl + "#!", info);
         }
 
         // Default URL
@@ -147,47 +146,9 @@ export class UIManager {
     /**
      * Build new task URL
      */
-    async #buildNewTaskUrl(baseUrl, downloadItem) {
-        let url = baseUrl + "/new?url=" + encodeURIComponent(btoa(encodeURI(downloadItem.url)));
-
-        // Add referrer
-        if (downloadItem.referrer &&
-            downloadItem.referrer !== "" &&
-            downloadItem.referrer !== "about:blank") {
-            url += "&referer=" + encodeURIComponent(downloadItem.referrer);
-        }
-
-        // Add header
-        const header = await this.#buildHeader(downloadItem);
-        if (header) {
-            url += "&header=" + encodeURIComponent(header);
-        }
-
-        // Add filename
-        if (downloadItem.filename) {
-            url += "&filename=" + encodeURIComponent(downloadItem.filename);
-        }
-
-        // Add dir
-        if (downloadItem.dir) {
-            url += "&dir=" + encodeURIComponent(downloadItem.dir);
-        }
-
-        return url;
-    }
-
-    /**
-     * Build request header
-     */
-    async #buildHeader(downloadItem) {
-        let header = "User-Agent: " + (downloadItem.requestHeaders?.userAgent || navigator.userAgent);
-
-        const cookies = await Utils.getCookies(downloadItem);
-        if (cookies.length > 0) {
-            header += "\nCookie: " + cookies.join(";");
-        }
-
-        return header;
+    #buildNewTaskUrl(baseUrl, downloadItem) {
+        // Stock AriaNg only pre-fills the URL list of the new task page.
+        return baseUrl + "/new?url=" + encodeURIComponent(btoa(encodeURI(downloadItem.url)));
     }
 
     /**
