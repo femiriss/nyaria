@@ -1,9 +1,9 @@
 {
-  "name": "Aria2 Explorer",
-  "short_name": "A2E",
+  "name": "Nyaria",
+  "short_name": "Nyaria",
   "start_url": "./index.html",
   "display": "standalone",
-  "id": "com.aria2e.ui",
+  "id": "nyaria.ui",
   "description": "A light weight free download solution based on Aria2",
   "theme_color": "#e5f3ff",
   "background_color": "#3c4751",

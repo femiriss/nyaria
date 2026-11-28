@@ -1,127 +1,40 @@
-# Aria2 Explorer
+# Nyaria
 
-<div align="center">
+Nyaria is a Firefox extension that hands browser downloads over to [aria2](https://aria2.github.io/) and lets you manage them with a built-in [AriaNg](https://github.com/mayswind/AriaNg) web UI.
 
-![Logo](images/logo128.png)
+It is a Firefox port of [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) by Alex Hua. Nyaria is an independent fork: it is not affiliated with or endorsed by the Aria2 Explorer project. Please report problems with Nyaria here, not upstream.
 
-**A powerful Chrome extension for seamless Aria2 integration**
+## Features
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome-Web%20Store-red?logo=google-chrome)](https://chromewebstore.google.com/detail/mpkodccbngfoacfalldjimigbofkhgjn)
-[![License](https://img.shields.io/badge/license-BSD--3--Clause-green.svg)](LICENSE)
-[![Version](https://img.shields.io/github/v/release/alexhua/Aria2-Explorer.svg?color=gold)](manifest.json)
+- Capture downloads and send them to aria2, filtered by site, file extension and minimum size
+- Hold Alt while clicking a link to let Firefox download it instead
+- Send links or every link on a page to aria2 from the context menu
+- Monitor one or more aria2 servers, with speed and task counts on the toolbar badge
+- Pick the RPC server automatically by URL pattern
+- Open AriaNg in a tab, a window, the toolbar popup or the Firefox sidebar
 
-[English](#english) | [中文](./README.cn.md)
+## Differences from Aria2 Explorer
 
-</div>
+- **Download capture.** Firefox has no `downloads.onDeterminingFilename`, so Nyaria inspects responses with `webRequest` (`Content-Disposition`, `Content-Type`, `Content-Length`) and cancels the ones it captures. A `downloads.onCreated` listener catches anything that gets past it. Both paths use the same capture rules.
+- **Request headers.** For captured responses, aria2 receives the User-Agent, Referer and Cookie headers Firefox actually sent. That keeps downloads working with `privacy.resistFingerprinting`. Cookie lookups respect containers, Total Cookie Protection and first-party isolation.
+- **Sidebar.** The Chrome side panel is replaced with a Firefox sidebar. It only opens when you click the toolbar button.
+- **Removed:** keep-awake (`chrome.power`), the `aria2://` launcher, and the external messaging API (`externally_connectable`). Firefox does not support these.
 
----
+## Installation
 
-## 📖 Overview
+Nyaria requires Firefox 161 or later.
 
-Aria2 Explorer is a feature-rich Chrome extension that seamlessly integrates Aria2 download manager into your browser. It automatically captures downloads, monitors Aria2 status, and provides a beautiful web UI for managing your downloads.
+- **Signed build:** in `about:addons`, open the gear menu and choose **Install Add-on From File**, then pick the `.xpi`.
+- **Development:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `manifest.json`.
 
-## ✨ Key Features
+After installing, open Nyaria's options page and grant website access. Firefox MV3 extensions do not get host permissions by default, and Nyaria cannot capture downloads without them.
 
-### 🎯 Smart Download Capture
-- **Automatic Interception**: Captures browser downloads based on file size and type
-- **Flexible Filtering**: Whitelist/blacklist by domain and file extension
-- **Alt-Key Override**: Hold Alt while clicking to bypass capture
-- **Multi-URL Support**: Handle multiple download URLs simultaneously
+## Acknowledgments
 
-### 📊 Real-time Monitoring
-- **Live Status**: Monitor active, waiting, and completed tasks
-- **Speed Display**: Real-time upload/download speed in badge
-- **Multi-Server**: Support monitoring multiple Aria2 servers
-- **Smart Intervals**: Adaptive polling based on activity
+- [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) by Alex Hua, which Nyaria is based on. Copyright (c) 2023, Alex Hua. Licensed under the [BSD 3-Clause License](LICENSE).
+- [AriaNg](https://github.com/mayswind/AriaNg) by mayswind, the bundled web UI. Licensed under the [MIT License](ui/ariang/LICENSE).
+- [Font Awesome Free](https://fontawesome.com/), used on the options page. Copyright 2023 Fonticons, Inc. Licensed under [SIL OFL 1.1, CC BY 4.0 and MIT](https://fontawesome.com/license/free).
 
-### 🎨 Beautiful Interface
-- **Integrated WebUI**: Built-in AriaNg interface
-- **Multiple Modes**: Open as popup, tab, window, or side panel
-- **Dark Mode**: System-aware theme switching
-- **Animated Icons**: Visual feedback for download states
+## License
 
-### 🔧 Advanced Configuration
-- **Multiple RPC Servers**: Configure and switch between servers
-- **Pattern Matching**: Auto-select server based on URL patterns
-- **Cookie Support**: Automatic cookie forwarding for authenticated downloads
-- **Custom Headers**: Add custom headers to download requests
-
-### 🌐 Context Menu Integration
-- **Quick Export**: Right-click links to send to Aria2
-- **Batch Export**: Export all links from current page
-- **Site Filtering**: Quick add/remove sites from whitelist/blacklist
-- **Server Selection**: Choose target server from context menu
-
-### 🔔 Smart Notifications
-- **Task Status**: Get notified on download complete/error
-- **Silent Mode**: Optional silent notifications
-- **Custom Messages**: Detailed context in notifications
-- **Click Actions**: Click notification to open WebUI
-
-## 🚀 Installation
-
-### From Web Store (Recommended)
-
-[![Chrome Web Store](https://aria2e.com/assets/badges/chrome-web-store.png)](https://chromewebstore.google.com/detail/mpkodccbngfoacfalldjimigbofkhgjn)
-<a href="https://microsoftedge.microsoft.com/addons/detail/ngojgbdekanmijaphecgpmfoegoanffi"><img src="https://aria2e.com/assets/badges/microsoft-en-light.svg" alt="Edge Add-ons Store" height="59"></a>
-
-### From GitHub
-1. Visit the [Releases page](https://github.com/alexhua/Aria2-Explorer/releases) and download the latest `.crx` file
-2. Open Chrome and navigate to `chrome://extensions/`
-3. Enable "Developer mode" (toggle in the top right corner)
-4. Drag and drop the downloaded `.crx` file onto the extensions page to install
-
-## 🔑 Keyboard Shortcuts
-
-- **Alt + A**: Toggle download capture
-- **Alt + X**: Launch Aria2 (Windows only)
-
-*Customize shortcuts at `chrome://extensions/shortcuts`*
-
-## 🧩 Integration
-
-Allow other extensions to use this extension as middleware to download files with Aria2.
-
-```js
-
-const downloadItem = {
-    url: "https://sample.com/image.jpg",
-    filename: "image_from_sample.jpg",
-    referrer: "https://sample.com",
-    options: { 
-        split: "10", // aria2 RPC options here
-        xxxxx: "oooo"
-    }
-}
-
-chrome.runtime.sendMessage(`Aria2-Explorer extension ID`, downloadItem)
-
-```
-
-## 📝 License
-
-This project is licensed under the BSD 3-Clause License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [Aria2](https://aria2.github.io/) - The amazing download utility
-- [AriaNg](https://github.com/mayswind/AriaNg) - Modern web frontend for Aria2
-- All contributors and users
-
-## 📮 Support
-
-- **Issues**: [GitHub Issues](https://github.com/alexhua/Aria2-Explorer/issues)
-- **Website**: [https://aria2e.com](https://aria2e.com)
-- **Email**: Contact through GitHub
-
----
-
-<div align="center">
-
-**Made with ❤️ by Alex Hua**
-
-⭐ Star us on GitHub — it helps!
-
-[🇨🇳 中文文档](./README.cn.md)
-
-</div>
+[BSD 3-Clause](LICENSE)

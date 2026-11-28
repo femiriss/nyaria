@@ -1,9 +1,9 @@
 {
    "appName": {
-      "message": "Aria2 Explorer"
+      "message": "Nyaria"
    },
    "description": {
-      "message": "Speed up your downloads with Aria2, manage your download tasks easily."
+      "message": "Send Firefox downloads to Aria2 and manage them with a built-in AriaNg. A Firefox port of Aria2 Explorer."
    },
    "contextmenuTitle": {
       "message": "Export to "

@@ -123,7 +123,7 @@ class OptionsApp {
         // Export button
         bind("#exportConfig", "click", () => {
             const json = this.configService.export();
-            this.#downloadFile(json, `aria2-explorer-config-${new Date().toISOString().slice(0, 10)}.json`);
+            this.#downloadFile(json, `nyaria-config-${new Date().toISOString().slice(0, 10)}.json`);
             this.uiController.showResult(
                 "import-export-result",
                 chrome.i18n.getMessage("exportConfigSuccess"),

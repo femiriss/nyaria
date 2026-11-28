@@ -83,7 +83,7 @@ export function exportAllLinks(allowedExts, blockedExts) {
     } else {
         setTimeout(() => {
             if (document.hasFocus()) {
-                alert("\nAria2-Explorer: " + chrome.i18n.getMessage("exportAllFailedDes"));
+                alert("\nNyaria: " + chrome.i18n.getMessage("exportAllFailedDes"));
             }
         }, 300);
     }

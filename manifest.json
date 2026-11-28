@@ -1,6 +1,6 @@
 {
    "name": "__MSG_appName__",
-   "short_name": "A2E",
+   "short_name": "Nyaria",
    "version": "3.0.0",
    "manifest_version": 3,
    "browser_specific_settings": {
@@ -14,7 +14,7 @@
    },
    "default_locale": "en",
    "description": "__MSG_description__",
-   "homepage_url": "https://aria2e.com",
+   "homepage_url": "https://github.com/femiriss/nyaria",
    "options_ui": {
       "page": "options.html",
       "open_in_tab": true
@@ -59,7 +59,7 @@
       "open_at_install": false
    },
    "content_security_policy": {
-      "extension_pages": "script-src 'self';object-src 'self';frame-src 'self' https://*.aria2e.com/;"
+      "extension_pages": "script-src 'self';object-src 'self';frame-src 'self';"
    },
    "icons": {
       "32": "images/logo32.png",
