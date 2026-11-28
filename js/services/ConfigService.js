@@ -56,6 +56,10 @@ export class ConfigService {
 
         try {
             const data = await chrome.storage.local.get();
+            if (data.webUIOpenStyle === 'sidePanel') {
+                data.webUIOpenStyle = 'sidebar';
+                await chrome.storage.local.set({ webUIOpenStyle: 'sidebar' });
+            }
             const updates = {};
             const oldValues = {};
 
@@ -234,7 +238,6 @@ export class ConfigService {
             }
 
             // Handle AriaNG options (similar to downloadConfig)
-            // Note: localStorage is only available in HTML pages (options.html), not in service worker
             if ('ariaNgOptions' in parsed && typeof localStorage !== 'undefined') {
                 try {
                     const ariaNgOptionsValue = typeof parsed.ariaNgOptions === 'string'
@@ -246,7 +249,7 @@ export class ConfigService {
                     Logger.warn('[ConfigService] Failed to import AriaNG options:', error);
                 }
             } else if ('ariaNgOptions' in parsed) {
-                Logger.warn('[ConfigService] localStorage not available (service worker context), skipping AriaNG options');
+                Logger.warn('[ConfigService] localStorage not available, skipping AriaNG options');
             }
 
             delete parsed.ariaNgOptions;
@@ -330,7 +333,8 @@ export class ConfigService {
     #validate(updates) {
         const validated = {};
 
-        for (const [key, value] of Object.entries(updates)) {
+        for (let [key, value] of Object.entries(updates)) {
+            if (key === 'webUIOpenStyle' && value === 'sidePanel') value = 'sidebar';
             // Skip if not in default config (unknown key)
             if (!(key in DefaultConfigs)) {
                 Logger.warn(`[ConfigService] Unknown config key: ${key}`);
@@ -419,16 +423,13 @@ export class ConfigService {
             exportAll: { type: 'boolean', description: 'Enable export all links' },
             checkClick: { type: 'boolean', description: 'Check Alt+Click' },
             allowNotification: { type: 'boolean', description: 'Allow notifications' },
-            keepSilent: { type: 'boolean', description: 'Keep silent mode' },
-            keepAwake: { type: 'boolean', description: 'Keep system awake' },
             monitorAll: { type: 'boolean', description: 'Monitor all RPC servers' },
             captureMagnet: { type: 'boolean', description: 'Capture magnet links' },
-            allowExternalRequest: { type: 'boolean', description: 'Allow external requests' },
             remindCaptureTip: { type: 'boolean', description: 'Show capture reminder' },
             badgeText: { type: 'boolean', description: 'Show badge text' },
             fileSize: { type: 'number', min: 0, max: 10000, description: 'Minimum file size (MB)' },
             colorModeId: { type: 'number', min: 0, max: 2, description: 'Color mode (0=light, 1=dark, 2=system)' },
-            webUIOpenStyle: { type: 'string', enum: ['tab', 'window', 'popup', 'sidePanel'], description: 'WebUI open style' },
+            webUIOpenStyle: { type: 'string', enum: ['tab', 'window', 'popup', 'sidebar'], description: 'WebUI open style' },
             uiWindowBounds: { type: 'object', description: 'Persisted popup window geometry (left/top/width/height), null if unset' },
             iconOffStyle: { type: 'string', enum: ['Grey', 'Dark', 'Dusk'], description: 'Icon off style' },
             rpcList: { type: 'array', description: 'RPC server list' },

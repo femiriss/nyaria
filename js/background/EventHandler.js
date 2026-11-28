@@ -1,8 +1,10 @@
 /**
- * EventHandler - Event handler, manages all Chrome event listeners
+ * EventHandler - Event handler, manages core extension event listeners
  */
-import { NID_TASK_NEW, NID_TASK_STOPPED, NID_CAPTURED_OTHERS } from "./NotificationManager.js";
+import { NID_TASK_NEW, NID_TASK_STOPPED } from "./NotificationManager.js";
 import { ConfigService } from "../services/ConfigService.js";
+import Logger from "../logger.js";
+import Utils from "../utils.js";
 
 export class EventHandler {
     constructor(managers) {
@@ -20,7 +22,10 @@ export class EventHandler {
         this.#registerNotificationListeners();
         this.#registerCommandListeners();
         this.#registerRuntimeListeners();
-        // Note: Storage listeners removed - ConfigService handles config changes
+        const updateClickChecker = () => this.initClickChecker()
+            .catch(error => Logger.warn("Could not update click checker:", error));
+        chrome.permissions.onAdded.addListener(updateClickChecker);
+        chrome.permissions.onRemoved.addListener(updateClickChecker);
     }
 
     /**
@@ -28,6 +33,11 @@ export class EventHandler {
      */
     #registerActionListeners() {
         chrome.action.onClicked.addListener((tab) => {
+            // The sidebar API must run during the click, even if the event page just woke up.
+            if (localStorage.getItem('webUIOpenStyle') === 'sidebar') {
+                browser.sidebarAction.toggle().catch(error => Logger.warn("Could not toggle sidebar:", error));
+                return;
+            }
             this.managers.uiManager.launchUI(tab);
         });
     }
@@ -36,11 +46,9 @@ export class EventHandler {
      * Register tab listeners
      */
     #registerTabListeners() {
-        chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+        chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
             if (changeInfo.status === "loading" && tab?.active) {
                 const url = tab?.url || "about:blank";
-                this.managers.uiManager.setCurrentTabId(tabId);
-                this.managers.captureManager.setCurrentTabUrl(url);
                 this.managers.menuManager.setCurrentTabUrl(url);
                 this.managers.menuManager.updateOptionMenu(tab);
             }
@@ -49,8 +57,6 @@ export class EventHandler {
         chrome.tabs.onActivated.addListener((activeInfo) => {
             chrome.tabs.get(activeInfo.tabId).then((tab) => {
                 const url = tab?.url || "about:blank";
-                tab && this.managers.uiManager.setCurrentTabId(tab.id);
-                this.managers.captureManager.setCurrentTabUrl(url);
                 this.managers.menuManager.setCurrentTabUrl(url);
                 this.managers.menuManager.updateOptionMenu(tab);
             });
@@ -63,11 +69,10 @@ export class EventHandler {
     #registerWindowListeners() {
         chrome.windows.onFocusChanged.addListener((windowId) => {
             this.managers.uiManager.handleWindowFocusChange(windowId);
+            if (windowId === chrome.windows.WINDOW_ID_NONE) return;
             chrome.tabs.query({ windowId: windowId, active: true }).then((tabs) => {
                 if (tabs?.length > 0) {
                     const url = tabs[0].url || "about:blank";
-                    this.managers.uiManager.setCurrentTabId(tabs[0].id);
-                    this.managers.captureManager.setCurrentTabUrl(url);
                     this.managers.menuManager.setCurrentTabUrl(url);
                     this.managers.menuManager.updateOptionMenu(tabs[0]);
                 }
@@ -85,15 +90,6 @@ export class EventHandler {
             }
             chrome.notifications.clear(id);
         });
-
-        chrome.notifications.onButtonClicked.addListener(async (nid, buttonIndex) => {
-            if (nid === NID_CAPTURED_OTHERS) {
-                if (buttonIndex === 1) {
-                    await this.configService.set({ remindCaptureTip: false });
-                }
-            }
-            chrome.notifications.clear(nid);
-        });
     }
 
     /**
@@ -102,11 +98,9 @@ export class EventHandler {
     #registerCommandListeners() {
         chrome.commands.onCommand.addListener(async (command) => {
             if (command === "toggle-capture") {
+                await this.configService.init();
                 const current = this.configService.get('integration');
                 await this.configService.set({ integration: !current });
-            } else if (command === "launch-aria2") {
-                const url = chrome.runtime.getURL('aria2.html');
-                chrome.tabs.create({ url });
             }
         });
     }
@@ -115,14 +109,6 @@ export class EventHandler {
      * Register runtime listeners
      */
     #registerRuntimeListeners() {
-        // External message listener
-        chrome.runtime.onMessageExternal.addListener((downloadItem) => {
-            const config = this.configService.get();
-            if (config.allowExternalRequest) {
-                this.managers.downloadManager.download(downloadItem);
-            }
-        });
-
         // Internal message listener
         chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             return this.#handleMessage(message, sender, sendResponse);
@@ -145,29 +131,18 @@ export class EventHandler {
         switch (message.type) {
             case "DOWNLOAD":
             case "EXPORT_ALL":
-                this.managers.downloadManager.download(message.data)
+            case "DOWNLOAD_VIA_BROWSER": {
+                const downloadItem = { ...Utils.getTabContext(sender.tab), ...message.data };
+                downloadItem.type = message.type;
+                this.configService.init()
+                    .then(() => this.managers.downloadManager.download(downloadItem))
                     .then(success => sendResponse({ success }))
                     .catch(error => sendResponse({ success: false, error: error.message }));
                 return true;
-
-            case "DOWNLOAD_VIA_BROWSER":
-                const downloadItem = message.data || {};
-                downloadItem.type = "DOWNLOAD_VIA_BROWSER";
-                this.managers.downloadManager.download(downloadItem)
-                    .then(success => sendResponse({ success }))
-                    .catch(error => sendResponse({ success: false, error: error.message }));
-                return true;
-
-            case "QUERY_WINDOW_STATE":
-                chrome.windows.get(message.data).then((window) => {
-                    sendResponse({ data: window });
-                }).catch(error => {
-                    sendResponse({ error: error.message });
-                });
-                return true;
+            }
 
             case "CLICK_EVENT":
-                this.managers.captureManager.setAltKeyPressed(message.data?.altKeyPressed);
+                if (sender.tab) this.managers.captureManager.setAltKeyPressed(sender.tab.id, message.data?.altKeyPressed);
                 return false;
 
             default:
@@ -175,16 +150,15 @@ export class EventHandler {
         }
     }
 
-
-
     /**
      * Initialize click checker (supports Alt+Click state reporting and magnet link interception)
      */
     async initClickChecker() {
-        const config = this.configService.get();
+        const config = await this.configService.init();
         const CS_ID = 'ALT_CLICK_CHECKER';
         const scripts = await chrome.scripting.getRegisteredContentScripts({ ids: [CS_ID] });
-        const shouldRegister = Boolean(config.captureMagnet || (config.integration && config.checkClick));
+        const shouldRegister = Boolean(config.captureMagnet || (config.integration && config.checkClick)) &&
+            await chrome.permissions.contains({ origins: ['<all_urls>'] });
 
         if (shouldRegister && scripts.length === 0) {
             await chrome.scripting.registerContentScripts([{

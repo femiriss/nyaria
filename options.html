@@ -72,6 +72,10 @@
           <i class="fa-solid fa-download"></i>
           <span>__MSG_downloadCaptureStr__</span>
         </div>
+        <div id="host-access" hidden>
+          <button type="button" class="btn btn-primary" id="grant-host-access">__MSG_grantHostAccess__</button>
+          <span class="action-hint">__MSG_grantHostAccessDes__</span>
+        </div>
         <div class="card-body card-grid">
           <div class="setting-row">
             <div class="custom-control custom-switch">
@@ -102,14 +106,6 @@
               <input class="custom-control-input" type="checkbox" id="askBeforeDownload">
               <label class="custom-control-label" for="askBeforeDownload">
                 __MSG_askBeforeDownloadDes__
-              </label>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="custom-control custom-switch">
-              <input class="custom-control-input" type="checkbox" id="allowExternalRequest">
-              <label class="custom-control-label" for="allowExternalRequest">
-                __MSG_allowExternalRequestDes__
               </label>
             </div>
           </div>
@@ -150,14 +146,6 @@
           </div>
           <div class="setting-row">
             <div class="custom-control custom-switch">
-              <input class="custom-control-input" type="checkbox" id="keepAwake">
-              <label class="custom-control-label" for="keepAwake">
-                __MSG_keepAwakeDes__
-              </label>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="custom-control custom-switch">
               <input class="custom-control-input" type="checkbox" id="badgeText">
               <label class="custom-control-label" for="badgeText">
                 __MSG_badgeTextDes__
@@ -169,14 +157,6 @@
               <input class="custom-control-input" type="checkbox" id="allowNotification">
               <label class="custom-control-label" for="allowNotification">
                 __MSG_allowNotificationDes__
-              </label>
-            </div>
-          </div>
-          <div class="setting-row">
-            <div class="custom-control custom-switch">
-              <input class="custom-control-input" type="checkbox" id="keepSilent">
-              <label class="custom-control-label" for="keepSilent">
-                __MSG_keepSilentDes__
               </label>
             </div>
           </div>
@@ -217,8 +197,8 @@
               <label for="window">__MSG_WebUIOpenStyle3__</label>
             </div>
             <div class="segmented-option">
-              <input type="radio" id="sidePanel" name="webUIOpenStyle" value="sidePanel">
-              <label for="sidePanel">__MSG_WebUIOpenStyle4__ (Beta)</label>
+              <input type="radio" id="sidebar" name="webUIOpenStyle" value="sidebar">
+              <label for="sidebar">__MSG_WebUIOpenStyle4__</label>
             </div>
           </div>
           <div class="expandable-sub-row" id="window-blur-close-wrapper">
@@ -400,8 +380,8 @@
             </a>
           </span>
           <span id="rate">
-            <a id="webStoreUrl" href="" target="_blank">
-              <i class="fa-regular fa-thumbs-up"></i> __MSG_reviewDes__
+            <a href="https://github.com/alexhua/Aria2-Explorer" target="_blank" rel="noopener noreferrer">
+              <i class="fa-brands fa-github"></i> GitHub
             </a>
           </span>
         </div>
@@ -409,7 +389,7 @@
     </footer>
   </form>
 
-  <!-- Help Dialog: intro banner on top, shortcuts cheatsheet and more works below -->
+  <!-- Help Dialog: intro banner and shortcuts cheatsheet -->
   <dialog id="helpDialog" class="help-dialog" aria-labelledby="helpDialogTitle">
     <div class="help-dialog-body">
       <div class="help-dialog-header">
@@ -440,11 +420,8 @@
               <span class="help-shortcut-desc">__MSG_toggleCapture__</span>
               <span class="help-shortcut-keys" id="helpShortcutToggleCapture"><kbd>Alt</kbd><span class="help-key-plus">+</span><kbd>A</kbd></span>
             </div>
-            <div class="help-shortcut-item">
-              <span class="help-shortcut-desc">__MSG_startAria2Str__</span>
-              <span class="help-shortcut-keys" id="helpShortcutLaunchAria2"><kbd>Alt</kbd><span class="help-key-plus">+</span><kbd>X</kbd></span>
-            </div>
           </div>
+          <p>__MSG_manageFirefoxShortcuts__</p>
         </div>
 
         <div>
@@ -483,16 +460,6 @@
               <span class="help-shortcut-keys"><kbd>Esc</kbd></span>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section class="help-works">
-        <h3 class="help-section-title">
-          <i class="fa-solid fa-table-cells-large"></i>
-          <span>__MSG_moreWorks__</span>
-        </h3>
-        <div id="helpWorks" class="help-works-grid">
-          <!-- Dynamically populated by HelpDialog.js -->
         </div>
       </section>
     </div>

@@ -3,8 +3,7 @@
  */
 import Utils from "../utils.js";
 import Logger from "../logger.js";
-
-const SHORTCUTS_PAGE_URL = "chrome://extensions/shortcuts";
+import { HelpDialog } from "./HelpDialog.js";
 
 const ColorModeList = [
     { name: 'light', icon: 'fa-sun', title: 'LightMode' },
@@ -23,10 +22,8 @@ const OptionDeps = {
 
     // Section 3: Aria2 Status Monitor & Notifications
     monitorAll: 'monitorAria2',
-    keepAwake: 'monitorAria2',
     badgeText: 'monitorAria2',
-    allowNotification: 'monitorAria2',
-    keepSilent: 'allowNotification'
+    allowNotification: 'monitorAria2'
 };
 
 import { ConfigService } from "../services/ConfigService.js";
@@ -155,7 +152,7 @@ export class UIController {
         if (shortcutsBtn) {
             const fresh = shortcutsBtn.cloneNode(true);
             shortcutsBtn.replaceWith(fresh);
-            fresh.addEventListener("click", () => this.openShortcutsPage());
+            fresh.addEventListener("click", () => HelpDialog.open());
         }
 
         // Color mode toggle
@@ -208,10 +205,6 @@ export class UIController {
         this.mediaQueryList = window.matchMedia("(prefers-color-scheme: dark)");
         this.mediaQueryList.onchange = () => this.#setColorMode();
 
-        // WebStore link
-        const storeLink = QS("#webStoreUrl");
-        if (storeLink) storeLink.href = Utils.getWebStoreUrl();
-
         // WebUI open style change listener to toggle windowBlurClose option smoothly
         QSA("input[name=webUIOpenStyle]").forEach(radio => {
             radio.addEventListener("change", (e) => {
@@ -246,26 +239,6 @@ export class UIController {
         const manifest = chrome.runtime.getManifest();
         const versionEl = QS("#version");
         if (versionEl) versionEl.textContent = "v" + manifest.version;
-    }
-
-    /**
-     * Open shortcuts settings page
-     */
-    openShortcutsPage() {
-        chrome.tabs.query({ "url": SHORTCUTS_PAGE_URL }).then(tabs => {
-            if (tabs?.length > 0) {
-                chrome.windows.update(tabs[0].windowId, { focused: true });
-                chrome.tabs.update(tabs[0].id, { active: true });
-            } else {
-                chrome.tabs.getCurrent().then(tab => {
-                    chrome.tabs.create({
-                        url: SHORTCUTS_PAGE_URL,
-                        openerTabId: tab.id,
-                        index: tab.index + 1
-                    });
-                });
-            }
-        });
     }
 
     /**
@@ -569,12 +542,6 @@ export class UIController {
             const helpToggleKeys = QS("#helpShortcutToggleCapture");
             if (helpToggleKeys) {
                 this.#renderCommandKbd(helpToggleKeys, toggleCmd?.shortcut);
-            }
-
-            const launchCmd = commands.find(c => c.name === "launch-aria2");
-            const helpLaunchKeys = QS("#helpShortcutLaunchAria2");
-            if (helpLaunchKeys) {
-                this.#renderCommandKbd(helpLaunchKeys, launchCmd?.shortcut);
             }
         } catch (err) {
             Logger.warn("Failed to update command shortcuts:", err);

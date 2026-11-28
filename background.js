@@ -1,5 +1,5 @@
 /**
- * Background Service Worker - Main entry point
+ * Background event page - Main entry point
  */
 import Logger from "./js/logger.js";
 import ContextMenu from "./js/contextMenu.js";
@@ -31,7 +31,7 @@ class Application {
         const uiManager = new UIManager();
         const downloadManager = new DownloadManager(uiManager, notificationManager);
         const captureManager = new CaptureManager(downloadManager);
-        const menuManager = new MenuManager(contextMenus, downloadManager, uiManager, monitorManager);
+        const menuManager = new MenuManager(contextMenus, downloadManager, uiManager);
 
         // 3. Create event handler
         const eventHandler = new EventHandler({
@@ -61,13 +61,9 @@ class Application {
         // 4. Synchronously register all core event listeners in Turn 0 (MV3 requirement)
         this.#setupInstallListener();
         eventHandler.registerAll();
+        captureManager.registerListeners();
 
-        // 5. Synchronously enable download capture if enabled in config snapshot
-        if (configService.get('integration')) {
-            captureManager.enable();
-        }
-
-        // 6. Setup reactive configuration listeners
+        // 5. Setup reactive configuration listeners
         this.#setupConfigListeners();
     }
 
@@ -81,11 +77,16 @@ class Application {
         await this.managers.configService.init();
 
         const config = this.managers.configService.get();
+        if (config.integration) {
+            this.managers.captureManager.enable();
+        } else {
+            this.managers.captureManager.disable();
+        }
 
         // Initialize remote Aria2 list
         this.managers.monitorManager.initRemoteAria2List();
 
-        // Initialize UI states (popup, sidepanel, context menus)
+        // Initialize UI states (popup, sidebar, context menus)
         await this.#setupInitialUIState();
 
         // Enable monitoring if configured
@@ -154,11 +155,8 @@ class Application {
             const popupUrl = value === "popup"
                 ? chrome.runtime.getURL('ui/ariang/popup.html')
                 : '';
+            localStorage.setItem('webUIOpenStyle', value);
             await chrome.action.setPopup({ popup: popupUrl });
-
-            await chrome.sidePanel.setPanelBehavior({
-                openPanelOnActionClick: value === "sidePanel"
-            });
         });
 
         // Listen for iconOffStyle changes
@@ -195,16 +193,14 @@ class Application {
     async #setupInitialUIState() {
         const config = this.managers.configService.get();
 
+        // Remember the style for the first toolbar click after an event-page wake-up.
+        localStorage.setItem('webUIOpenStyle', config.webUIOpenStyle);
+
         // Setup popup style
         const popupUrl = config.webUIOpenStyle === "popup"
             ? chrome.runtime.getURL('ui/ariang/popup.html')
             : '';
         await chrome.action.setPopup({ popup: popupUrl });
-
-        // Set side panel behavior
-        await chrome.sidePanel.setPanelBehavior({
-            openPanelOnActionClick: config.webUIOpenStyle === "sidePanel"
-        });
 
         // Create menus
         await this.managers.menuManager.createAllMenus();

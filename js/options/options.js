@@ -33,6 +33,12 @@ class OptionsApp {
 
         // Bind button events
         this.#bindButtonEvents();
+        const hostAccess = { origins: ['<all_urls>'] };
+        const hostAccessRow = document.getElementById('host-access');
+        hostAccessRow.hidden = await chrome.permissions.contains(hostAccess);
+        document.getElementById('grant-host-access').onclick = async () => {
+            hostAccessRow.hidden = await chrome.permissions.request(hostAccess);
+        };
 
         // Setup help dialog
         HelpDialog.init();

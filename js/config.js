@@ -52,17 +52,14 @@ export const DefaultConfigs = {
     fileSize: 100,
     checkClick: false,
     askBeforeDownload: false,
-    allowExternalRequest: false,
     monitorAria2: false,
     monitorAll: false,
-    keepAwake: false,
     badgeText: true,
     allowNotification: true,
-    keepSilent: false,
     captureMagnet: false,
     remindCaptureTip: true,
     rpcList: [{ "name": "Aria2", "url": "http://localhost:6800/jsonrpc", "pattern": "" }],
-    webUIOpenStyle: "window",   // window, popup, tab, sidePanel
+    webUIOpenStyle: "window",   // window, popup, tab, sidebar
     uiWindowBounds: null,       // { left, top, width, height } - persisted popup window geometry
     windowBlurClose: false,
     iconOffStyle: "Dusk",   // Dusk, Dark, Grey

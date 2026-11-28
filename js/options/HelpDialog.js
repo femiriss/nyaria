@@ -1,42 +1,12 @@
 /**
- * HelpDialog - Help dialog with shortcut cheatsheet and other works showcase
+ * HelpDialog - Help dialog with shortcut cheatsheet
  */
-const STORE_BASE = {
-    chrome: "https://chromewebstore.google.com/detail/",
-    edge: "https://microsoftedge.microsoft.com/addons/detail/"
-};
-
-// Other works by the author, shown in the "More works" section
-const WORKS = [
-    {
-        name: "DownCenter",
-        descKey: "downCenterDesc",
-        icon: "fa-solid fa-download",
-        stores: {
-            chrome: "downcenter/fdigeipllamghcclefoogimaofjelcln",
-            edge: "downcenter/iddkhghdnohpcpnlhhglcchokilnghel"
-        }
-    },
-    {
-        name: "Gold Index",
-        descKey: "goldIndexDesc",
-        icon: "fa-solid fa-chart-line",
-        iconClass: "gold",
-        stores: {
-            chrome: "gold-index/ehkdekfplfleigejnihhphiehgngmlla",
-            edge: "gold-index/kkaefdangipfeegngcjmhapgglbliijg"
-        }
-    }
-];
-
 const CLOSE_ANIMATION_FALLBACK_MS = 300;
 
 export class HelpDialog {
     static init() {
         const dialog = document.getElementById("helpDialog");
         if (!dialog) return;
-
-        HelpDialog.#renderWorks(document.getElementById("helpWorks"));
 
         document.getElementById("helpBtn")?.addEventListener("click", () => HelpDialog.open());
         document.getElementById("helpCloseBtn")?.addEventListener("click", () => HelpDialog.close());
@@ -106,25 +76,5 @@ export class HelpDialog {
         const timer = setTimeout(finish, CLOSE_ANIMATION_FALLBACK_MS);
         dialog.addEventListener("animationend", finish);
         dialog.classList.add("is-closing");
-    }
-
-    static #renderWorks(container) {
-        if (!container) return;
-
-        const store = /Edg/.test(navigator.userAgent) ? "edge" : "chrome";
-        container.innerHTML = WORKS.map(work => `
-            <a class="help-work-card" href="${STORE_BASE[store]}${work.stores[store]}" target="_blank" rel="noopener noreferrer">
-                <div class="help-work-banner">
-                    <div class="help-work-badge ${work.iconClass || ""}"><i class="${work.icon}"></i></div>
-                </div>
-                <div class="help-work-body">
-                    <div class="help-work-title">
-                        <span>${work.name}</span>
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                    </div>
-                    <div class="help-work-desc">${chrome.i18n.getMessage(work.descKey)}</div>
-                </div>
-            </a>
-        `).join("");
     }
 }

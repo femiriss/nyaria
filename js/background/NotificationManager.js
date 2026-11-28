@@ -115,7 +115,6 @@ export class NotificationManager {
      * Show task notification
      */
     #showTaskNotification(event, source, gid, contextMessage) {
-        const config = this.configService.get();
         const notificationData = this.#getNotificationData(event, source, gid);
 
         if (!notificationData.message) return;
@@ -125,10 +124,9 @@ export class NotificationManager {
             notificationData.message,
             source ? source.name : "Aria2"
         ) + notificationData.sign;
-        const silent = config.keepSilent;
 
         Utils.showNotification(
-            { title, message, contextMessage, silent },
+            { title, message, contextMessage },
             notificationData.nid
         );
     }

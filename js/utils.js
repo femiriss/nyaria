@@ -1,11 +1,6 @@
 import { DefaultAriaNgOptions } from "./config.js";
 import Logger from "./logger.js";
 
-const EXTENSION_ID = {
-    'Chrome': 'mpkodccbngfoacfalldjimigbofkhgjn',
-    'Edge': 'ngojgbdekanmijaphecgpmfoegoanffi'
-}
-
 class Utils {
     /**
     * export rpc list to ariaNG options
@@ -239,28 +234,15 @@ class Utils {
     }
 
     /**
-     *  Show a Chrome notification
-     * 
-     * @param {object} content Refer to Chrome NotificationOptions
-     * @param {string} id Notification Identifier
+     * Show a Firefox notification
      */
-    static showNotification(content, id = "NID_DEFAULT") {
-        let option = {
+    static showNotification({ title, message, contextMessage }, id = "NID_DEFAULT") {
+        return chrome.notifications.create(id, {
             type: "basic",
-            title: "Title",
-            message: "Sample",
-            iconUrl: "images/logo64.png",
-            requireInteraction: false
-        };
-        Object.assign(option, content);
-        chrome.notifications.create(id, option);
-    }
-
-    static getWebStoreUrl() {
-        if (chrome.runtime.id === EXTENSION_ID.Edge)
-            return "https://microsoftedge.microsoft.com/addons/detail/" + EXTENSION_ID.Edge;
-        else
-            return "https://chromewebstore.google.com/detail/" + EXTENSION_ID.Chrome;
+            title,
+            message: contextMessage ? message + "\n" + contextMessage : message,
+            iconUrl: chrome.runtime.getURL("images/logo64.png")
+        });
     }
 
     /**
@@ -295,31 +277,57 @@ class Utils {
 
     /**
      * Return the OS platform name
-     * @return {string} OS platform name
+     * @returns {Promise<string>}
      */
-    static getPlatform() {
-        return navigator.userAgentData.platform;
+    static async getPlatform() {
+        return (await chrome.runtime.getPlatformInfo()).os;
+    }
+
+    static getTabContext(tab) {
+        return {
+            tabId: tab?.id,
+            windowId: tab?.windowId,
+            cookieStoreId: tab?.cookieStoreId,
+            incognito: tab?.incognito,
+            topLevelUrl: tab?.url
+        };
     }
 
     /**
-     * Get combined cookies
-     * @param {Object} downloadItem 
-     * @returns {Promise<Array<string>>}
+     * Prefer the actual Cookie header, including its absence, over a cookie-store lookup.
      */
     static async getCookies(downloadItem) {
+        if (downloadItem.requestHeaders) {
+            const cookie = downloadItem.requestHeaders.cookie;
+            return cookie ? [cookie] : [];
+        }
+
+        const url = downloadItem.multiTask ? downloadItem.referrer : downloadItem.url;
+        if (!/^https?:/i.test(url)) return [];
+
         try {
-            const storeId = chrome.extension.inIncognitoContext ? "1" : "0";
-            const url = downloadItem.multiTask ? downloadItem.referrer : downloadItem.url;
-            const cookies = await chrome.cookies.getAll({ url, storeId });
-
-            let pCookies = [];
+            const topLevelUrl = [downloadItem.topLevelUrl, downloadItem.referrer, url]
+                .find(value => /^https?:/i.test(value));
+            const { origin: topLevelSite, hostname: topLevelHost } = new URL(topLevelUrl);
+            const storeId = downloadItem.cookieStoreId ??
+                (downloadItem.incognito ? "firefox-private" : "firefox-default");
+            const details = { url, storeId };
+            const partitioned = { ...details, partitionKey: { topLevelSite } };
+            let cookies;
             try {
-                pCookies = await chrome.cookies.getAll({ url, storeId, partitionKey: {} });
-            } catch (e) {
-                // 忽略不支持 partitionKey 的旧版本浏览器
+                cookies = await chrome.cookies.getAll(details);
+            } catch {
+                // With FPI, null is the explicit wildcard. Keep only the site’s jar.
+                cookies = await chrome.cookies.getAll({ ...details, firstPartyDomain: null });
+                const firstPartyDomain = cookies.map(cookie => cookie.firstPartyDomain)
+                    .filter(domain => domain && (topLevelHost === domain || topLevelHost.endsWith('.' + domain)))
+                    .sort((a, b) => b.length - a.length)[0];
+                cookies = firstPartyDomain
+                    ? await chrome.cookies.getAll({ ...details, firstPartyDomain }) : [];
+                return cookies.map(({ name, value }) => `${name}=${value}`);
             }
-
-            const cookieMap = new Map([...cookies, ...pCookies].map(c => [c.name, c.value]));
+            cookies.push(...await chrome.cookies.getAll(partitioned).catch(() => []));
+            const cookieMap = new Map(cookies.map(c => [c.name, c.value]));
             return Array.from(cookieMap.entries()).map(([name, value]) => `${name}=${value}`);
         } catch {
             return [];

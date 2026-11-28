@@ -197,8 +197,17 @@
    "WebUIOpenStyle3": {
       "message": "New Window"
    },
+   "grantHostAccess": {
+      "message": "Allow access to all websites"
+   },
+   "grantHostAccessDes": {
+      "message": "Needed to intercept web requests and use website cookies."
+   },
+   "manageFirefoxShortcuts": {
+      "message": "To change extension shortcuts, open about:addons and choose Manage Extension Shortcuts from the gear menu."
+   },
    "WebUIOpenStyle4": {
-      "message": "Side Panel"
+      "message": "Sidebar"
    },
    "windowBlurCloseDes": {
       "message": "Close window automatically when focus is lost"

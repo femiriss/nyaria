@@ -10,8 +10,6 @@ const POPUP_UI_INDEX = "ui/ariang/popup.html";
 const DEFAULT_UI_INDEX = "ui/ariang/index.html";
 
 export class UIManager {
-    #currentTabId = 0;
-    #currentWindowId = 0;
     #uiWindowId = 0;    // track the popup window opened by openInWindow
     #uiWindowBounds = null; // cache last known bounds before window close
     #isOpeningWindow = false; // flag to prevent race conditions during window creation
@@ -19,7 +17,6 @@ export class UIManager {
     #isClosingWindow = false; // flag to prevent duplicate close calls
 
     // Hold listener references so they can be removed later
-    #boundsChangedListener = null;
     #windowRemovedListener = null;
 
     constructor() {
@@ -29,38 +26,18 @@ export class UIManager {
     }
 
     /**
-     * Set current tab ID
-     */
-    setCurrentTabId(tabId) {
-        this.#currentTabId = tabId;
-    }
-
-    /**
-     * Set current window ID
-     */
-    setCurrentWindowId(windowId) {
-        this.#currentWindowId = windowId;
-    }
-
-    /**
-     * Get current window ID
-     */
-    getCurrentWindowId() {
-        return this.#currentWindowId;
-    }
-
-    /**
-     * Restore UI window state on service worker wake-up
+     * Restore UI window state on event-page wake-up
      */
     async #restoreUIWindowState() {
         try {
             const indexUrl = chrome.runtime.getURL(DEFAULT_UI_INDEX);
-            const tabs = await chrome.tabs.query({ url: [indexUrl, indexUrl + '*'] });
+            const tabs = await chrome.tabs.query({ url: indexUrl, windowType: 'popup' });
             if (tabs?.length > 0) {
                 const win = await chrome.windows.get(tabs[0].windowId);
                 if (win.type === 'popup') {
                     this.#uiWindowId = win.id;
                     this.#uiWindowFocused = win.focused;
+                    this.#rememberWindowBounds(win);
                 }
             }
         } catch {
@@ -73,10 +50,8 @@ export class UIManager {
      * @param {number} windowId - Newly focused window ID or WINDOW_ID_NONE
      */
     async handleWindowFocusChange(windowId) {
-        this.setCurrentWindowId(windowId);
-
-        const config = this.configService.get();
-        if (config.webUIOpenStyle !== "window" || !config.windowBlurClose) {
+        const config = await this.configService.init();
+        if (config.webUIOpenStyle !== "window") {
             return;
         }
 
@@ -92,7 +67,7 @@ export class UIManager {
             return;
         }
 
-        // Fallback: If #uiWindowId is not set (e.g. after SW restart), attempt recovery
+        // Recover the popup window after an event-page wake-up.
         if (!this.#uiWindowId) {
             await this.#restoreUIWindowState();
         }
@@ -102,7 +77,8 @@ export class UIManager {
             if (this.#isClosingWindow) return;
             this.#isClosingWindow = true;
             try {
-                await chrome.windows.remove(this.#uiWindowId);
+                this.#rememberWindowBounds(await chrome.windows.get(this.#uiWindowId));
+                if (config.windowBlurClose) await chrome.windows.remove(this.#uiWindowId);
             } catch (error) {
                 Logger.warn("Failed to close UI window on blur:", error);
             } finally {
@@ -116,76 +92,36 @@ export class UIManager {
      * @param {Object|string} info - Tab info, download item or notification ID
      */
     async launchUI(info) {
-        const config = this.configService.get();
+        const config = await this.configService.init();
         const index = config.webUIOpenStyle === "popup" ? POPUP_UI_INDEX : DEFAULT_UI_INDEX;
         const indexUrl = chrome.runtime.getURL(index);
-        const tabId = (info && typeof info === "object" && "id" in info && !('fileSize' in info)) ?
-            info.id : this.#currentTabId;
+        const webUiUrl = await this.#buildWebUiUrl(indexUrl, info);
+        if (config.webUIOpenStyle === "sidebar" && webUiUrl === indexUrl) return;
 
-        let webUiUrl = indexUrl + '#!';
-
-        // Try to open side panel
-        let sidePanelActive = false;
-        if (config.webUIOpenStyle === "sidePanel") {
-            this.#updateSidePanelPath(tabId, webUiUrl);
-            // Try open() first to preserve user gesture token
-            sidePanelActive = await this.#openSidePanel(tabId);
-            // If open() failed (no user gesture), check if already open
-            if (!sidePanelActive) {
-                sidePanelActive = await this.#isSidePanelOpen();
+        let incognito = info?.incognito;
+        let windowId = info?.windowId;
+        if (windowId == null) {
+            let win = await chrome.windows.getLastFocused();
+            if (incognito != null && win.incognito !== incognito) {
+                win = (await chrome.windows.getAll()).find(win => win.incognito === incognito);
+                if (!win) throw new Error("No matching window for AriaNg");
             }
+            windowId = win.id;
+            incognito = win.incognito;
         }
 
-        // Build final WebUI URL
-        webUiUrl = await this.#buildWebUiUrl(webUiUrl, info);
-
-        // If side panel is active, update its path
-        if (sidePanelActive) {
-            this.#updateSidePanelPath(tabId, webUiUrl);
-            if ('onClosed' in chrome.sidePanel) { // Chrome 142+
-                chrome.sidePanel.onClosed.addListener(() => this.resetSidePanel(tabId));
-            }
+        if (config.webUIOpenStyle === "sidebar") {
+            // Update the destination only; the toolbar click is what opens the sidebar.
+            await browser.sidebarAction.setPanel({ windowId, panel: webUiUrl });
         } else if (config.webUIOpenStyle === "popup") {
-            const popupUrl = chrome.runtime.getURL(index);
-            await chrome.action.setPopup({ popup: webUiUrl });
-            await chrome.action.openPopup();
-            await chrome.action.setPopup({ popup: popupUrl });
-        } else {
-            // Otherwise open in tab or window
-            await this.#openInTabOrWindow(indexUrl, webUiUrl);
-        }
-    }
-
-    /**
-     * Open side panel
-     */
-    async #openSidePanel(tabId) {
-        try {
-            if (tabId) {
-                await chrome.sidePanel.open({ tabId });
-            } else {
-                await chrome.sidePanel.open({ windowId: this.#currentWindowId });
+            await chrome.action.setPopup({ windowId, popup: webUiUrl });
+            try {
+                await chrome.action.openPopup({ windowId });
+            } finally {
+                await chrome.action.setPopup({ windowId, popup: null });
             }
-            return true;
-        } catch (error) {
-            Logger.warn("Open side panel failed:", error);
-            return false;
-        }
-    }
-
-    /**
-     * Check if side panel is currently open
-     */
-    async #isSidePanelOpen() {
-        if (!chrome.runtime.getContexts) return false;
-        try {
-            const contexts = await chrome.runtime.getContexts({
-                contextTypes: ['SIDE_PANEL'],
-                windowIds: [this.#currentWindowId]
-            });
-            return contexts.length > 0;
-        } catch {
-            return false;
+        } else {
+            await this.#openInTabOrWindow(indexUrl, webUiUrl, windowId, incognito);
         }
     }
 
@@ -196,16 +132,16 @@ export class UIManager {
         // Launch from notification
         if (typeof info === "string" && info.startsWith(NID_TASK_STOPPED)) {
             const gid = info.slice(NID_TASK_STOPPED.length) || '';
-            return baseUrl + (gid ? "/task/detail/" + gid : "/stopped");
+            return baseUrl + (gid ? "#!/task/detail/" + gid : "#!/stopped");
         }
 
         // Launch for new task
         if (info?.hasOwnProperty("filename") && info.url) {
-            return await this.#buildNewTaskUrl(baseUrl, info);
+            return await this.#buildNewTaskUrl(baseUrl + "#!", info);
         }
 
         // Default URL
-        return chrome.runtime.getURL(DEFAULT_UI_INDEX);
+        return baseUrl;
     }
 
     /**
@@ -244,7 +180,7 @@ export class UIManager {
      * Build request header
      */
     async #buildHeader(downloadItem) {
-        let header = "User-Agent: " + navigator.userAgent;
+        let header = "User-Agent: " + (downloadItem.requestHeaders?.userAgent || navigator.userAgent);
 
         const cookies = await Utils.getCookies(downloadItem);
         if (cookies.length > 0) {
@@ -255,39 +191,30 @@ export class UIManager {
     }
 
     /**
-     * Update side panel path
-     */
-    async #updateSidePanelPath(tabId, webUiUrl) {
-        if (tabId) {
-            await chrome.sidePanel.setOptions({ tabId, path: webUiUrl });
-        } else {
-            await chrome.sidePanel.setOptions({ path: webUiUrl });
-        }
-    }
-
-    /**
      * Open in tab or window
      */
-    async #openInTabOrWindow(index, webUiUrl) {
+    async #openInTabOrWindow(index, webUiUrl, windowId, incognito) {
         const config = this.configService.get();
-        const tabs = await chrome.tabs.query({ "url": index });
+        const windowType = config.webUIOpenStyle === "window" ? "popup" : "normal";
+        const candidate = (await chrome.tabs.query({ url: index, windowType }))
+            .find(tab => tab.incognito === Boolean(incognito));
 
-        if (tabs?.length > 0) {
-            await chrome.windows.update(tabs[0].windowId, { focused: true });
+        if (candidate) {
+            await chrome.windows.update(candidate.windowId, { focused: true });
             const prop = { active: true };
             if (webUiUrl !== index) prop.url = webUiUrl;
-            await chrome.tabs.update(tabs[0].id, prop);
+            await chrome.tabs.update(candidate.id, prop);
             if (config.webUIOpenStyle === "window") {
-                this.#uiWindowId = tabs[0].windowId;
+                this.#uiWindowId = candidate.windowId;
                 this.#uiWindowFocused = true;
             }
             return;
         }
 
         if (config.webUIOpenStyle === "window") {
-            await this.#openInWindow(webUiUrl);
+            await this.#openInWindow(webUiUrl, incognito);
         } else {
-            await chrome.tabs.create({ url: webUiUrl });
+            await chrome.tabs.create({ url: webUiUrl, windowId });
         }
     }
 
@@ -313,10 +240,10 @@ export class UIManager {
     /**
      * Open in window
      */
-    async #openInWindow(url) {
+    async #openInWindow(url, incognito) {
         const savedBounds = this.configService.get('uiWindowBounds');
         const validBounds = this.#isValidBounds(savedBounds) ? savedBounds : null;
-        const defaultProps = { url, type: 'popup', focused: false, width: 1024, height: 600 };
+        const defaultProps = { url, type: 'popup', incognito, width: 1024, height: 600 };
         const windowProps = validBounds ? { ...defaultProps, ...validBounds } : defaultProps;
 
         this.#isOpeningWindow = true;
@@ -336,6 +263,7 @@ export class UIManager {
             }
         }
         this.#uiWindowId = win.id;
+        this.#rememberWindowBounds(win);
         await chrome.windows.update(win.id, { focused: true });
 
         // Short debounce to ensure window has opened, focused, and settled
@@ -345,24 +273,9 @@ export class UIManager {
         }, 150);
     }
 
-    /**
-     * Reset side panel
-     */
-    async resetSidePanel(tabId) {
-        const config = this.configService.get();
-
-        if (config.webUIOpenStyle !== "sidePanel") return;
-
-        try {
-            const { path } = await chrome.sidePanel.getOptions(tabId ? { tabId } : {});
-
-            if (!path.endsWith(DEFAULT_UI_INDEX)) {
-                const options = tabId ? { tabId, path: DEFAULT_UI_INDEX } : { path: DEFAULT_UI_INDEX };
-                await chrome.sidePanel.setOptions(options);
-            }
-        } catch (error) {
-            Logger.warn("Reset side panel failed:", error);
-        }
+    #rememberWindowBounds(win) {
+        const { left, top, width, height } = win;
+        this.#uiWindowBounds = { left, top, width, height };
     }
 
     /**
@@ -385,19 +298,11 @@ export class UIManager {
     }
 
     /**
-     * Register bounds tracking listeners for the popup window.
+     * Register the close listener for the popup window.
      * Safe to call multiple times - skips if already registered.
      */
     #registerWindowListener() {
-        if (this.#boundsChangedListener) return; // Already registered
-
-        /* Cache popup window bounds to memory on move/resize (no storage IO) */
-        this.#boundsChangedListener = (win) => {
-            if (win.id === this.#uiWindowId) {
-                this.#uiWindowBounds = { left: win.left, top: win.top, width: win.width, height: win.height };
-            }
-        };
-        chrome.windows.onBoundsChanged.addListener(this.#boundsChangedListener);
+        if (this.#windowRemovedListener) return;
 
         /* Persist bounds via ConfigService when popup window closes */
         this.#windowRemovedListener = (windowId) => {
@@ -415,13 +320,9 @@ export class UIManager {
     }
 
     /**
-     * Unregister bounds tracking listeners.
+     * Unregister the popup close listener.
      */
     #unregisterWindowListener() {
-        if (this.#boundsChangedListener) {
-            chrome.windows.onBoundsChanged.removeListener(this.#boundsChangedListener);
-            this.#boundsChangedListener = null;
-        }
         if (this.#windowRemovedListener) {
             chrome.windows.onRemoved.removeListener(this.#windowRemovedListener);
             this.#windowRemovedListener = null;

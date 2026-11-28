@@ -7,12 +7,11 @@ import Utils from "../utils.js";
 import { ConfigService } from "../services/ConfigService.js";
 
 export class MenuManager {
-    constructor(contextMenus, downloadManager, uiManager, monitorManager) {
+    constructor(contextMenus, downloadManager, uiManager) {
         this.configService = ConfigService.getInstance();
         this.contextMenus = contextMenus;
         this.downloadManager = downloadManager;
         this.uiManager = uiManager;
-        this.monitorManager = monitorManager;
         this.currentTabUrl = "about:blank";
         this.lastHostname = "";
 
@@ -97,23 +96,13 @@ export class MenuManager {
             contexts: ["action"]
         });
 
-        // Start Aria2 or open WebUI
-        const remoteAria2List = this.monitorManager.getRemoteAria2List();
-        if (Utils.getPlatform() === "Windows" && remoteAria2List[0]?.isLocalhost) {
-            this.contextMenus.create({
-                type: "normal",
-                id: "MENU_START_ARIA2",
-                title: '⚡️ ' + chrome.i18n.getMessage("startAria2Str"),
-                contexts: ["action"]
-            });
-        } else {
-            this.contextMenus.create({
-                type: "normal",
-                id: "MENU_OPEN_WEB_UI",
-                title: '🪟 ' + chrome.i18n.getMessage("openWebUIStr"),
-                contexts: ["action"]
-            });
-        }
+        // Open WebUI
+        this.contextMenus.create({
+            type: "normal",
+            id: "MENU_OPEN_WEB_UI",
+            title: '🪟 ' + chrome.i18n.getMessage("openWebUIStr"),
+            contexts: ["action"]
+        });
 
         // Website filter
         this.#createWebsiteFilterMenu();
@@ -275,13 +264,10 @@ export class MenuManager {
      * Handle menu click
      */
     async handleMenuClick(info, tab) {
+        await this.configService.init();
         switch (true) {
             case info.menuItemId === "MENU_OPEN_WEB_UI":
                 await this.uiManager.launchUI(tab);
-                break;
-
-            case info.menuItemId === "MENU_START_ARIA2":
-                await chrome.tabs.create({ url: chrome.runtime.getURL('aria2.html') });
                 break;
 
             case info.menuItemId === "MENU_CAPTURE_DOWNLOAD":
@@ -320,7 +306,7 @@ export class MenuManager {
      * Update allowed sites
      */
     async #updateAllowedSites(tab) {
-        if (!tab?.active || !tab.url || tab.url.startsWith("chrome")) return;
+        if (!tab?.active || !tab.url || /^(about|chrome|resource|moz-extension):/.test(tab.url)) return;
 
         const config = this.configService.get();
         const allowedSitesSet = new Set(config.allowedSites);
@@ -339,7 +325,7 @@ export class MenuManager {
      * Update blocked sites
      */
     async #updateBlockedSites(tab) {
-        if (!tab?.active || !tab.url || tab.url.startsWith("chrome")) return;
+        if (!tab?.active || !tab.url || /^(about|chrome|resource|moz-extension):/.test(tab.url)) return;
 
         const config = this.configService.get();
         const blockedSitesSet = new Set(config.blockedSites);
@@ -383,13 +369,12 @@ export class MenuManager {
             url,
             referrer,
             filename: '',
-            incognito: tab.incognito
+            ...Utils.getTabContext(tab)
         };
 
         if (config.askBeforeExport) {
             const rpcItem = this.downloadManager.getRpcServer(downloadItem.url);
             downloadItem.dir = rpcItem.location;
-            downloadItem.id = tab.id;
             await this.uiManager.launchUI(downloadItem);
         } else {
             const id = info.menuItemId.split('-')[1];
@@ -403,7 +388,7 @@ export class MenuManager {
      * Handle export all
      */
     async #handleExportAll(info, tab) {
-        if (tab.url.startsWith("chrome")) return;
+        if (!tab?.url || /^(about|chrome|resource|moz-extension):/.test(tab.url)) return;
 
         const config = this.configService.get();
         await chrome.scripting.executeScript({

@@ -55,15 +55,18 @@ export class DownloadManager {
      */
     async #downloadViaBrowser(downloadItem) {
         try {
+            const { cookieStoreId, incognito } = downloadItem;
             if (downloadItem.multiTask) {
                 const urls = downloadItem.url.split('\n');
                 for (const url of urls) {
-                    await chrome.downloads.download({ url });
+                    await chrome.downloads.download({ url, cookieStoreId, incognito });
                 }
             } else {
                 await chrome.downloads.download({
                     url: downloadItem.url,
-                    filename: downloadItem.filename
+                    filename: downloadItem.filename,
+                    cookieStoreId,
+                    incognito
                 });
             }
             return true;
@@ -81,7 +84,7 @@ export class DownloadManager {
             cookieItems = await Utils.getCookies(downloadItem);
         }
 
-        const headers = this.#buildHeaders(cookieItems);
+        const headers = this.#buildHeaders(downloadItem, cookieItems);
         const options = await this.#buildAria2Options(downloadItem, rpcItem, headers);
 
         const remote = Utils.parseUrl(rpcItem.url);
@@ -121,12 +124,12 @@ export class DownloadManager {
     /**
      * Build request headers
      */
-    #buildHeaders(cookieItems) {
+    #buildHeaders(downloadItem, cookieItems) {
         const headers = [];
         if (cookieItems.length > 0) {
             headers.push("Cookie: " + cookieItems.join("; "));
         }
-        headers.push("User-Agent: " + navigator.userAgent);
+        headers.push("User-Agent: " + (downloadItem.requestHeaders?.userAgent || navigator.userAgent));
         return headers;
     }
 

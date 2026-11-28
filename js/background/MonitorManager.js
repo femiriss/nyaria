@@ -85,14 +85,6 @@ export class MonitorManager {
         this.remoteAria2List.forEach(aria2 => aria2.closeSocket());
         chrome.action.setBadgeText({ text: "" });
         chrome.action.setTitle({ title: "" });
-        chrome.power.releaseKeepAwake();
-    }
-
-    /**
-     * Get remote Aria2 list
-     */
-    getRemoteAria2List() {
-        return this.remoteAria2List;
     }
 
     /**
@@ -103,7 +95,6 @@ export class MonitorManager {
         const stats = {
             connected: 0,
             disconnected: 0,
-            localConnected: 0,
             active: 0,
             stopped: 0,
             waiting: 0,
@@ -124,7 +115,6 @@ export class MonitorManager {
                 }
 
                 stats.connected++;
-                if (remoteAria2.isLocalhost) stats.localConnected++;
 
                 stats.active += Number(response.result.numActive);
                 stats.stopped += Number(response.result.numStopped);
@@ -156,7 +146,6 @@ export class MonitorManager {
         }
 
         this.#updateMonitorInterval(stats.active);
-        this.#updatePowerState(stats.active, stats.waiting, stats.localConnected);
         this.#updateIconAnimation(stats.active, stats.waiting);
         this.#updateBadgeAndTitle(stats);
     }
@@ -188,19 +177,6 @@ export class MonitorManager {
     }
 
     /**
-     * Update power state
-     */
-    #updatePowerState(active, waiting, localConnected) {
-        const config = this.configService.get();
-
-        if (active > 0 && config.keepAwake && localConnected > 0) {
-            chrome.power.requestKeepAwake("system");
-        } else {
-            chrome.power.releaseKeepAwake();
-        }
-    }
-
-    /**
      * Update icon animation
      */
     #updateIconAnimation(active, waiting) {
@@ -217,7 +193,7 @@ export class MonitorManager {
 
         if (!config.monitorAria2) return;
 
-        const { connected, disconnected, active, waiting, stopped, uploadSpeed, downloadSpeed, errorMessage, localConnected } = stats;
+        const { connected, disconnected, active, waiting, stopped, uploadSpeed, downloadSpeed, errorMessage } = stats;
 
         let bgColor = 'green';
         let textColor = 'white';
@@ -247,7 +223,6 @@ export class MonitorManager {
             title += `${downloadStr}: ${active}  ${waitStr}: ${waiting}  ${finishStr}: ${stopped}\n`;
             title += `${uploadStr}: ${upSpeed}  ${downloadStr}: ${downSpeed}`;
         } else {
-            if (localConnected === 0) chrome.power.releaseKeepAwake();
             bgColor = "#A83030";
             text = 'E';
             title += config.monitorAll

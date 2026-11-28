@@ -3,11 +3,22 @@
    "short_name": "A2E",
    "version": "3.0.0",
    "manifest_version": 3,
-   "minimum_chrome_version": "116.0.0",
+   "browser_specific_settings": {
+      "gecko": {
+         "id": "nyaria@femiris",
+         "strict_min_version": "161.0",
+         "data_collection_permissions": {
+            "required": ["none"]
+         }
+      }
+   },
    "default_locale": "en",
    "description": "__MSG_description__",
    "homepage_url": "https://aria2e.com",
-   "options_page": "options.html",
+   "options_ui": {
+      "page": "options.html",
+      "open_in_tab": true
+   },
    "permissions": [
       "cookies",
       "tabs",
@@ -16,17 +27,17 @@
       "downloads",
       "storage",
       "scripting",
-      "sidePanel",
-      "power"
+      "webRequest",
+      "webRequestBlocking"
    ],
-   "host_permissions": [
+   "optional_host_permissions": [
       "<all_urls>"
    ],
    "background": {
-      "service_worker": "background.js",
+      "scripts": ["background.js"],
       "type": "module"
    },
-   "incognito": "split",
+   "incognito": "spanning",
    "action": {
       "default_icon": {
          "32": "images/logo32.png",
@@ -36,11 +47,19 @@
       },
       "default_title": "__MSG_appName__"
    },
-   "side_panel": {
-      "default_path": "ui/ariang/index.html"
+   "sidebar_action": {
+      "default_panel": "ui/ariang/index.html",
+      "default_icon": {
+         "32": "images/logo32.png",
+         "48": "images/logo48.png",
+         "64": "images/logo64.png",
+         "128": "images/logo128.png"
+      },
+      "default_title": "__MSG_appName__",
+      "open_at_install": false
    },
    "content_security_policy": {
-      "extension_pages": "script-src 'self';object-src 'self';frame-src 'self' aria2://* https://*.aria2e.com/;"
+      "extension_pages": "script-src 'self';object-src 'self';frame-src 'self' https://*.aria2e.com/;"
    },
    "icons": {
       "32": "images/logo32.png",
@@ -54,17 +73,6 @@
             "default": "Alt+A"
          },
          "description": "__MSG_toggleCapture__"
-      },
-      "launch-aria2": {
-         "suggested_key": {
-            "default": "Alt+X"
-         },
-         "description": "__MSG_startAria2Str__"
       }
-   },
-   "externally_connectable": {
-      "ids": [
-         "*"
-      ]
    }
-}
+}
