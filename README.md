@@ -32,7 +32,7 @@ After installing, open Nyaria's options page and grant website access. Firefox M
 ## Acknowledgments
 
 - [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) by Alex Hua, which Nyaria is based on. Copyright (c) 2023, Alex Hua. Licensed under the [BSD 3-Clause License](LICENSE).
-- [AriaNg](https://github.com/mayswind/AriaNg) 1.3.15 by mayswind, bundled as the web UI. Licensed under the [MIT License](ui/ariang/LICENSE). Nyaria only adds `js/nyaria-compat.js`, which lets AriaNg's in-app links work on the extension origin.
+- [AriaNg](https://github.com/mayswind/AriaNg) 1.3.15 by mayswind, bundled as the web UI. Licensed under the [MIT License](ui/ariang/LICENSE). Nyaria only adds `js/nyaria-compat.js`, which lets AriaNg's in-app links work on the extension origin and carries AriaNg's settings over to private windows.
 - [Font Awesome Free](https://fontawesome.com/), used on the options page. Copyright 2023 Fonticons, Inc. Licensed under [SIL OFL 1.1, CC BY 4.0 and MIT](https://fontawesome.com/license/free).
 
 ## License

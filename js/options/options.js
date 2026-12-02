@@ -309,6 +309,8 @@ class OptionsApp {
 
             if (newAriaNgOptions !== oldAriaNgOptions && confirm(str)) {
                 localStorage[AriaNgOptionsKey] = newAriaNgOptions;
+                // Private windows start from this copy (see ui/ariang/js/nyaria-compat.js).
+                chrome.storage.local.set({ ariaNgOptions: JSON.parse(newAriaNgOptions) });
             }
         }
     }
